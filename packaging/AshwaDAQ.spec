@@ -1,7 +1,7 @@
 # PyInstaller build configuration for AshwaDAQ.exe.
 from pathlib import Path
 
-ROOT = Path(SPECPATH).resolve().parent.parent
+ROOT = Path(SPECPATH).resolve().parent
 
 a = Analysis(
     [str(ROOT / "listen_dash.py")],
