@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111412">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ashwa DAQ">
+  <title>__TEAM__ DAQ — __CAR__</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/brand/app.ico">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+
+  <!-- Top Menubar -->
+  <header class="menubar">
+    <div class="item brand">
+      <img src="/brand/logo" alt="" onerror="this.style.display='none'">
+      <b>__TEAM__</b>
+    </div>
+    <div class="item car-tag">__CAR__</div>
+    <div class="item"><span class="mode-pill" id="modeBadge">STANDBY</span></div>
+    <div class="sp"></div>
+    <div class="item join-chip" id="navJoinUrl" onclick="openJoinModal()" title="Team join URL &amp; QR code">
+      <i></i><span>http://__HOST_ALIAS__.local</span>
+    </div>
+    <div class="item meta-r">telemetry_logs</div>
+  </header>
+
+  <!-- Engineering Toolbar -->
+  <nav class="toolbar">
+    <button id="logStart" class="tb" onclick="setLogging(true)" title="Start CSV recording">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="5" fill="#e11d24"/></svg>Record
+    </button>
+    <button id="logStop" class="tb" onclick="setLogging(false)" disabled title="Stop and save active CSV">
+      <svg viewBox="0 0 16 16" fill="none"><rect x="4" y="4" width="8" height="8" fill="#d1d5db"/></svg>Stop
+    </button>
+    <span class="tb-sep"></span>
+
+    <button id="pauseBtn" class="tb" onclick="togglePause()" title="Pause/Resume live view (Space)">
+      <svg id="pauseSvg" viewBox="0 0 16 16" fill="none">
+        <rect x="4" y="3" width="3" height="10" fill="currentColor"/>
+        <rect x="9" y="3" width="3" height="10" fill="currentColor"/>
+      </svg>
+      <span id="pauseTxt">Pause</span>
+    </button>
+    <button id="testModeBtn" class="tb" onclick="toggleTestMode()" title="Synthetic telemetry preview">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <polyline points="1,9 4,9 6,4 9,12 11,7 15,7"/>
+      </svg>
+      <span id="testModeTxt">Test</span>
+    </button>
+    <span class="tb-sep"></span>
+
+    <button class="tb" onclick="openLocalLogs()" title="Open recorded CSV session">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/>
+      </svg>Open Log
+    </button>
+    <button class="tb" onclick="openPiLogs()" title="Download logs from Raspberry Pi">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M8 2.5v7.5m0 0-3-3m3 3 3-3M2.5 12.5h11"/>
+      </svg>Pi Logs
+    </button>
+    <span class="tb-sep"></span>
+
+    <button class="tb" onclick="openCarSetup()" title="Wheel &amp; damper sensor calibration">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M2 4.5h12M2 8h12M2 11.5h12"/>
+        <circle cx="6" cy="4.5" r="1.6" fill="#0f1114"/>
+        <circle cx="11" cy="8" r="1.6" fill="#0f1114"/>
+        <circle cx="5" cy="11.5" r="1.6" fill="#0f1114"/>
+      </svg>Setup
+    </button>
+    <button class="tb" onclick="openPiCtrl()" title="Send UDP commands to Pi dash">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+        <rect x="2" y="3" width="12" height="10"/>
+        <path d="M5 6.5 7 8 5 9.5M8.5 9.5h2.5"/>
+      </svg>Pi Ctrl
+    </button>
+    <button class="tb" onclick="openJoinModal()" title="Share URL &amp; QR for team devices">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">
+        <rect x="2.5" y="2.5" width="4" height="4"/>
+        <rect x="9.5" y="2.5" width="4" height="4"/>
+        <rect x="2.5" y="9.5" width="4" height="4"/>
+        <path d="M9.5 9.5h2v2h-2zm2 2h2v2h-2zm0-2h2"/>
+      </svg>Join / QR
+    </button>
+
+    <span class="tb-sp"></span>
+    <button id="quitBtn" class="tb quit" onclick="openQuitModal()" hidden title="Quit host server">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M8 2.5v5M5 4.2a5 5 0 1 0 6 0"/>
+      </svg>Quit
+    </button>
+  </nav>
+
+  <!-- Offline Log Playback Scrubber -->
+  <div id="playback" class="playback" hidden>
+    <button id="playBtn" onclick="togglePlayback()">Play</button>
+    <button onclick="returnLive()">Return Live</button>
+    <select id="playSpeed">
+      <option value="0.25">0.25x</option>
+      <option value="0.5">0.5x</option>
+      <option value="1" selected>1x</option>
+      <option value="2">2x</option>
+      <option value="4">4x</option>
+      <option value="8">8x</option>
+    </select>
+    <input id="playRange" type="range" min="0" max="0" value="0" oninput="seekOffline(this.value)">
+    <span class="ptime" id="playTime">0:00 | 0/0</span>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="work">
+    <div class="top">
+
+      <!-- Column 1: Powertrain & Driver -->
+      <section class="pane">
+        <div class="ph">
+          <span>Powertrain &amp; Driver</span>
+          <span class="r" id="powerMode">standby</span>
+        </div>
+        <div class="pb">
+          <div class="hero-top">
+            <div class="gear-box" id="gearBox">
+              <span class="lbl">GEAR</span>
+              <span class="gval" id="v-gear">-</span>
+            </div>
+            <div class="rpm-wrap">
+              <div class="rpm-head">
+                <span class="lbl">ENGINE RPM</span>
+                <span class="rpm-num" id="v-rpm">---</span>
+              </div>
+              <div class="rpm-segs" id="rpmSegs"></div>
+              <div class="rpm-scale">
+                <span>0</span><span>2</span><span>4</span><span>6</span><span>8</span><span>10</span><span>12k</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="kin-row">
+            <div class="mini-card"><span class="k">GND</span><span><b class="v" id="v-gnd_spd">---</b><span class="u">km/h</span></span></div>
+            <div class="mini-card"><span class="k">DRV</span><span><b class="v" id="v-drv_spd">---</b><span class="u">km/h</span></span></div>
+            <div class="mini-card"><span class="k">ACC</span><span><b class="v" id="v-accel_ms2">---</b><span class="u">m/s²</span></span></div>
+          </div>
+
+          <div class="rows">
+            <div class="srow" id="r-aps">
+              <div class="top"><span class="n">APS (Driver)</span><span><span class="val" id="v-throttle_driver">---</span><span class="u">%</span></span></div>
+              <div class="bar"><b id="b-throttle_driver" style="background:var(--blue)"></b></div>
+            </div>
+            <div class="srow" id="r-tps">
+              <div class="top"><span class="n">TPS (Body)</span><span><span class="val" id="v-throttle_pos">---</span><span class="u">%</span></span></div>
+              <div class="bar"><b id="b-throttle_pos" style="background:var(--cyan)"></b></div>
+            </div>
+            <div class="srow">
+              <div class="top"><span class="n">Brake Pressure</span><span><span class="val" id="v-brake_pressure">---</span><span class="u">bar</span></span></div>
+              <div class="bar"><b id="b-brake_pressure" style="background:var(--red)"></b></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 2: Health & Fuel -->
+      <section class="pane">
+        <div class="ph">
+          <span>Health &amp; Fuel</span>
+          <span class="r">10.0 L Tank</span>
+        </div>
+        <div class="pb">
+          <div class="rows">
+            <div class="srow" id="r-eng">
+              <div class="top"><span class="n">Engine Temp</span><span><span class="val" id="v-engine_temp">---</span><span class="u">°C</span></span></div>
+              <div class="bar"><b id="b-engine_temp" style="background:#ea580c"></b><span class="mark" style="left:79.2%" title="95°C alarm"></span></div>
+            </div>
+            <div class="srow">
+              <div class="top"><span class="n">ECU Temp</span><span><span class="val" id="v-ecu_temp">---</span><span class="u">°C</span></span></div>
+              <div class="bar"><b id="b-ecu_temp" style="background:var(--amber)"></b></div>
+            </div>
+            <div class="srow" id="r-batt">
+              <div class="top"><span class="n">Battery</span><span><span class="val" id="v-batt">---</span><span class="u">V</span></span></div>
+              <div class="bar"><b id="b-batt" style="background:#a855f7"></b><span class="mark" style="left:42%" title="12.1V alarm"></span></div>
+            </div>
+          </div>
+
+          <div class="fuel-card" id="fuelCard">
+            <div class="fuel-head">
+              <span class="lbl">FUEL REMAINING</span>
+              <span class="fv" id="v-fuel_left">--.- L</span>
+            </div>
+            <div class="fuel-bar"><b id="b-fuel_left"></b></div>
+            <div class="fuel-stats">
+              <div><span>USED</span><b id="v-fuel_used">0.00 L</b></div>
+              <div><span>MILEAGE</span><b id="v-kmpl">--.-</b></div>
+              <div><span>RANGE</span><b id="v-km_left">--.- km</b></div>
+              <div><span>DIST &gt;800</span><b id="v-dist_km">0.00 km</b></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 3: Chassis, Dampers, Wheel Speed & TC -->
+      <section class="pane chassis-pane">
+        <div class="ph">
+          <span>Chassis &amp; Wheel Speed</span>
+          <span class="r">F: Ground · R: Drive</span>
+        </div>
+        <div class="pb">
+          <div class="chassis-wrap">
+            <div class="chassis">
+              <img class="car" alt="__CAR__" src="/brand/car.png">
+
+              <div class="tire-damper fl"><div class="tire-title"><span>FL DAMP</span><span class="tire-value" id="c-damp_fl">---</span></div><div class="bar"><b id="b-damp_fl"></b></div></div>
+              <div class="tire-damper fr"><div class="tire-title"><span>FR DAMP</span><span class="tire-value" id="c-damp_fr">---</span></div><div class="bar"><b id="b-damp_fr"></b></div></div>
+              <div class="tire-damper rl"><div class="tire-title"><span>RL DAMP</span><span class="tire-value" id="c-damp_rl">---</span></div><div class="bar"><b id="b-damp_rl"></b></div></div>
+              <div class="tire-damper rr"><div class="tire-title"><span>RR DAMP</span><span class="tire-value" id="c-damp_rr">---</span></div><div class="bar"><b id="b-damp_rr"></b></div></div>
+
+              <div class="wheel-speed fl"><span>LG</span><div class="ws-bar"><b id="b-lg_spd"></b></div><span class="ws-value" id="c-lg_spd">---</span></div>
+              <div class="wheel-speed fr"><span>RG</span><div class="ws-bar"><b id="b-rg_spd"></b></div><span class="ws-value" id="c-rg_spd">---</span></div>
+              <div class="wheel-speed rl"><span>LD</span><div class="ws-bar"><b id="b-ld_spd" style="background:var(--cyan)"></b></div><span class="ws-value" id="c-ld_spd">---</span></div>
+              <div class="wheel-speed rr"><span>RD</span><div class="ws-bar"><b id="b-rd_spd" style="background:var(--cyan)"></b></div><span class="ws-value" id="c-rd_spd">---</span></div>
+            </div>
+
+            <div class="tc-row">
+              <span class="lbl">TC SLIP ERR</span>
+              <div class="tc-bar"><div class="mid"></div><b id="b-slip_err"></b></div>
+              <span class="tc-val" id="v-slip_err">--- %</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Column 4: IMU & G-G Circle -->
+      <section class="pane imu-pane">
+        <div class="ph">
+          <span>IMU G-G Circle</span>
+          <span class="r" id="v-gg-num">0.00g / 0.00g</span>
+        </div>
+        <div class="pb">
+          <div class="imu-wrap">
+            <div class="gg-box" onclick="resetPeakG()" title="Click to reset peak G envelope">
+              <canvas id="ggCanvas"></canvas>
+            </div>
+            <div class="imu-grid">
+              <div><span>PITCH</span><b id="v-pitch">---°</b></div>
+              <div><span>ROLL</span><b id="v-roll">---°</b></div>
+              <div><span>YAW</span><b id="v-yaw">---°</b></div>
+              <div><span>G-Z</span><b id="v-acc_z">---g</b></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Bottom: Multi-Trace Time Graphs -->
+    <div class="graph-area">
+      <div class="graph-tools">
+        <b>Traces</b>
+        <label>Window
+          <select id="viewWindow" onchange="setGraphWindow(this.value)">
+            <option value="10">10s</option>
+            <option value="30">30s</option>
+            <option value="60">60s</option>
+            <option value="0">Full</option>
+          </select>
+        </label>
+        <button onclick="addGraph()">+ Trace</button>
+        <button onclick="resetAllGraphWindows()" title="Reset all traces to global window (R)">Sync Zoom</button>
+        <span class="graph-hint">Scroll: zoom · Dbl-click: reset · Space: pause</span>
+        <span class="derived-readout" id="derivedInfo">—</span>
+        <span id="viewInfo">0 samples</span>
+      </div>
+      <div class="charts" id="charts"></div>
+    </div>
+  </main>
+
+  <!-- Status Bar -->
+  <footer class="status">
+    <span id="ready">READY</span>
+    <span><i id="dot" class="dot"></i><b id="connection" style="font-weight:400">Waiting for Pi</b></span>
+    <span id="rate">0 pkt/s</span>
+    <span>PKT <b id="packets" style="font-weight:400">0</b></span>
+    <span>AGE <b id="age" style="font-weight:400">—</b></span>
+    <span id="sender">SRC —</span>
+    <span class="fill"></span>
+    <span><i id="logDot" class="dot"></i><b id="logStatus" style="font-weight:400">Logging off</b></span>
+  </footer>
+
+  <!-- Modal: Local Recorded Logs -->
+  <div id="localOverlay" class="ov" hidden>
+    <div class="dlg">
+      <div class="dh">
+        <span>Recorded Sessions</span>
+        <span id="localMsg" class="dh-sub"></span>
+        <button onclick="closeLocalLogs()">Close</button>
+      </div>
+      <div class="db filters">
+        <input id="localSearch" type="search" placeholder="Search day, month, time, or file" oninput="renderLocalLogs()" style="min-width:210px">
+        <label>From <input id="localFrom" type="date" onchange="renderLocalLogs()"></label>
+        <label>To <input id="localTo" type="date" onchange="renderLocalLogs()"></label>
+      </div>
+      <div class="bd"><table id="localTable"></table></div>
+    </div>
+  </div>
+
+  <!-- Modal: Raspberry Pi Logs -->
+  <div id="piOverlay" class="ov" hidden>
+    <div class="dlg">
+      <div class="dh">
+        <span>Pi Log Storage (HTTP :5556)</span>
+        <span id="piMsg" class="dh-sub"></span>
+        <button onclick="closePiLogs()">Close</button>
+      </div>
+      <div class="db filters">
+        <label>Pi IP <input id="piHost" placeholder="auto from telemetry"></label>
+        <button onclick="savePiConfig()">Save</button>
+        <button onclick="loadPiLogs()">Refresh</button>
+        <label>Filter <input id="piSearch" oninput="renderPi()"></label>
+      </div>
+      <div class="bd"><table id="piTable"></table></div>
+    </div>
+  </div>
+
+  <!-- Modal: Vehicle Calibration -->
+  <div id="setupOverlay" class="ov" hidden>
+    <div class="dlg" style="max-width:780px">
+      <div class="dh">
+        <span>Vehicle Calibration</span>
+        <span class="dh-sub">Stored locally</span>
+        <button onclick="closeCarSetup()">Close</button>
+      </div>
+      <div class="db setup-grid">
+        <fieldset>
+          <legend>Wheel Speed</legend>
+          <label>Drive signal
+            <select id="specSpeedMode">
+              <option value="speed">Speed</option>
+              <option value="rpm">Wheel RPM</option>
+            </select>
+          </label>
+          <label>Speed units
+            <select id="specGroundUnit">
+              <option value="kmh">km/h</option>
+              <option value="mph">mph</option>
+              <option value="ms">m/s</option>
+            </select>
+          </label>
+          <label>Tire circumference (mm)<input id="specCirc" type="number"></label>
+          <label>Wheel bar max<input id="specSpeedMax" type="number"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Damper Pots</legend>
+          <div id="damperSpecFields"></div>
+        </fieldset>
+      </div>
+      <div class="setup-actions">
+        <button onclick="resetCarSpec()">Reset Defaults</button>
+        <button onclick="saveCarSpec()" style="border-color:#0f764e;color:#34d399">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Pi Dash Control -->
+  <div id="piCtrlOverlay" class="ov" hidden>
+    <div class="dlg" style="max-width:640px">
+      <div class="dh">
+        <span>Pi Dash Control (UDP :5557)</span>
+        <span id="piCtrlMsg" class="dh-sub"></span>
+        <button onclick="closePiCtrl()">Close</button>
+      </div>
+      <div class="db filters">
+        <label>Pi IP <input id="piCtrlHost" placeholder="auto from telemetry"></label>
+      </div>
+      <div class="db setup-grid" style="grid-template-columns:1fr">
+        <fieldset>
+          <legend>Dash Pages</legend>
+          <div class="filters">
+            <button onclick="sendPiCmd('PAGE DASH')">DASH</button>
+            <button onclick="sendPiCmd('PAGE SUSPENSION')">SUSPENSION</button>
+            <button onclick="sendPiCmd('PAGE DEBUG')">DEBUG</button>
+            <button onclick="sendPiCmd('PAGE CAN DEBUG')">CAN DEBUG</button>
+            <button onclick="sendPiCmd('PAGE MENU')">MENU</button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Fuel Tank</legend>
+          <div class="filters">
+            <button onclick="sendPiCmd('REFILL')" style="border-color:#0f764e;color:#34d399">Refill 10 L</button>
+            <label>Litres <input id="refillLitres" type="number" step="0.5" min="0.5" max="10" value="10" style="width:70px"></label>
+            <button onclick="sendCustomRefill()">Set Fuel</button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Utilities</legend>
+          <div class="filters">
+            <button onclick="sendPiCmd('ZERO YAW')">Zero Yaw</button>
+            <button onclick="sendPiCmd('RESET STATS')">Reset Min/Max</button>
+            <button onclick="sendPiCmd('NEW LOG')">New Log</button>
+            <button onclick="sendPiCmd('LED TEST')">LED Test (10s)</button>
+            <button onclick="sendPiCmd('DEMO ON')" style="border-color:#92600e;color:#fbbf24">Demo ON</button>
+            <button onclick="sendPiCmd('DEMO OFF')">Demo OFF</button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Driver Alert (8s)</legend>
+          <div class="filters">
+            <input id="driverMsg" placeholder="BOX THIS LAP" maxlength="40" style="flex:1;min-width:160px">
+            <button onclick="sendDriverMsg()" style="border-color:#92600e;color:#fbbf24">Send</button>
+            <button onclick="sendPiCmd('MSG BOX THIS LAP')">BOX</button>
+            <button onclick="sendPiCmd('MSG CHECK TEMP')">TEMP</button>
+            <button onclick="sendPiCmd('MSG CLEAR')">Clear</button>
+          </div>
+        </fieldset>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Team Join / QR -->
+  <div id="joinOverlay" class="ov" hidden>
+    <div class="dlg" style="max-width:660px">
+      <div class="dh">
+        <span id="joinTitle">Team Access — Laptop Host</span>
+        <span id="joinStatusMsg" class="dh-sub"></span>
+        <button onclick="closeJoinModal()">Close</button>
+      </div>
+      <div class="join-box">
+        <div class="join-qr">
+          <img id="joinQrImg" alt="QR Code">
+          <span id="joinQrLabel">http://__HOST_ALIAS__.local</span>
+        </div>
+        <div class="join-urls">
+          <div class="join-row primary">
+            <div>
+              <div class="jl">Direct Host IP — Works on all Phones &amp; Mobile Hotspots</div>
+              <div class="ju" id="joinIpUrl">—</div>
+            </div>
+            <div class="ja">
+              <button onclick="copyJoinUrl('ip')">Copy</button>
+              <button onclick="setJoinQr('ip')">QR</button>
+            </div>
+          </div>
+          <div class="join-row">
+            <div>
+              <div class="jl">mDNS (.local) — Wi-Fi Router / iPhone / Laptop</div>
+              <div class="ju" id="joinMdnsUrl">http://__HOST_ALIAS__.local</div>
+            </div>
+            <div class="ja">
+              <button onclick="copyJoinUrl('mdns')">Copy</button>
+              <button onclick="setJoinQr('mdns')">QR</button>
+            </div>
+          </div>
+          <div class="join-row">
+            <div>
+              <div class="jl">Windows LAN (LLMNR) — Windows PCs only</div>
+              <div class="ju" id="joinLlmnrUrl">http://__HOST_ALIAS__/</div>
+            </div>
+            <div class="ja">
+              <button onclick="copyJoinUrl('llmnr')">Copy</button>
+              <button onclick="setJoinQr('llmnr')">QR</button>
+            </div>
+          </div>
+          <div class="join-meta" id="joinMeta"></div>
+          <div class="setup-note">
+            Hosted on this laptop (zero extra Pi Wi-Fi overhead). On mobile hotspots, scan or type the <b>Direct Host IP</b> (phones hosting a hotspot often don't resolve <code>.local</code>). Use <b>Add to Home Screen</b> for 1-tap access.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Quit Session -->
+  <div id="quitOverlay" class="ov" hidden>
+    <div class="dlg" style="max-width:460px">
+      <div class="dh">
+        <span>Quit Session</span>
+        <button onclick="closeQuitModal()">Cancel</button>
+      </div>
+      <div class="quit-body">
+        <div id="quitSummary" class="quit-summary"></div>
+        <div id="quitHint" class="setup-note"></div>
+        <div class="setup-actions" id="quitActions" style="margin:4px 0 0">
+          <button onclick="closeQuitModal()">Cancel</button>
+          <button id="quitDiscardBtn" onclick="confirmQuit('discard')" style="border-color:var(--red);color:#f87171">Discard &amp; Quit</button>
+          <button id="quitSaveBtn" onclick="confirmQuit('save')" style="border-color:#0f764e;color:#34d399">Save &amp; Quit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
